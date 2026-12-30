@@ -27,3 +27,12 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+    
+class AIQuestionRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=2000)
+    subject: str = "General"
+
+
+class AIQuestionResponse(BaseModel):
+    answer: str
+    subject: str

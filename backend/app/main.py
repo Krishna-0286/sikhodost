@@ -1,3 +1,6 @@
+import os
+from groq import Groq
+
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -80,3 +83,40 @@ def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
 
     token = auth.create_access_token({"sub": str(user.id), "email": user.email})
     return {"access_token": token, "token_type": "bearer", "user": user}
+
+@app.post("/api/ai/ask", response_model=schemas.AIQuestionResponse)
+def ask_ai_tutor(payload: schemas.AIQuestionRequest):
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="GROQ_API_KEY is not configured in backend/.env",
+        )
+
+    try:
+        client = Groq(api_key=api_key)
+        system_prompt = (
+            "You are SikhoDost, a friendly, encouraging AI teacher and study buddy "
+            "for Indian SSC exam aspirants (CGL, CHSL, MTS, GD, CPO). "
+            f"The student is asking a {payload.subject} question. "
+            "Explain the answer clearly, step-by-step, in simple plain English. "
+            "When helpful, include a quick exam shortcut or trick at the end."
+        )
+
+        completion = client.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": payload.question},
+            ],
+            temperature=0.4,
+            max_tokens=800,
+        )
+
+        answer = completion.choices[0].message.content or "Sorry, I couldn't generate an answer."
+        return {"answer": answer, "subject": payload.subject}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"AI service error: {str(e)}",
+        )

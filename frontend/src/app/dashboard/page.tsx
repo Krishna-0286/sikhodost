@@ -77,14 +77,17 @@ export default function DashboardPage() {
             </p>
           </Link>
 
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-100/70 p-6">
-            <h2 className="text-lg font-bold text-slate-700">
-              AI Doubt Solver (Next Module)
+          <Link
+            href="/ai-tutor"
+            className="rounded-2xl border border-blue-200 bg-blue-50/60 p-6 shadow-sm transition hover:border-blue-400"
+          >
+            <h2 className="text-lg font-bold text-blue-700">
+              Ask AI Doubt Solver →
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Ask any Maths, Reasoning, English, or GK question powered by Groq AI.
+            <p className="mt-1 text-sm text-slate-600">
+              Get instant, step-by-step explanations for Maths, Reasoning, English, and GK.
             </p>
-          </div>
+          </Link>
         </div>
       </main>
     </div>
