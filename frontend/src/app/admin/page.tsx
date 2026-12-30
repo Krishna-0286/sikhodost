@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
- 
+import { useRouter } from "next/navigation";
+
+const ADMIN_EMAIL = "krishna@gmail.com";
 
 export default function AdminPage() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  const router = useRouter();
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL || "https://sikhodost.onrender.com";
 
   // Single question form state
   const [examSlug, setExamSlug] = useState("ssc-cgl");
@@ -17,13 +21,36 @@ export default function AdminPage() {
   const [optionD, setOptionD] = useState("");
   const [correctOption, setCorrectOption] = useState("A");
   const [explanation, setExplanation] = useState("");
-  const [formMsg, setFormMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [formMsg, setFormMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
 
   // CSV upload state
   const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [csvMsg, setCsvMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [csvMsg, setCsvMsg] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    const rawUser = localStorage.getItem("sikhodost_user");
+    const token = localStorage.getItem("sikhodost_token");
+    if (!rawUser || !token) {
+      router.push("/login");
+      return;
+    }
+    try {
+      const user = JSON.parse(rawUser);
+      if (user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        router.push("/dashboard");
+      }
+    } catch {
+      router.push("/login");
+    }
+  }, [router]);
 
   async function handleAddQuestion(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +75,10 @@ export default function AdminPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Could not add question.");
 
-      setFormMsg({ type: "ok", text: `Question #${data.id} added to ${data.exam_slug}!` });
+      setFormMsg({
+        type: "ok",
+        text: `Question #${data.id} added to ${data.exam_slug}!`,
+      });
       setQuestionText("");
       setOptionA("");
       setOptionB("");
@@ -93,13 +123,59 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-       
-
+    <div
+      className="min-h-[calc(100vh-4rem)] text-slate-900"
+      style={{
+        backgroundColor: "#eef2ff",
+        backgroundImage: `
+          radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.22) 0px, transparent 42%),
+          radial-gradient(at 90% 8%, rgba(14, 165, 233, 0.2) 0px, transparent 40%),
+          radial-gradient(rgba(79, 70, 229, 0.14) 1px, transparent 1px)
+        `,
+        backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+      }}
+    >
       <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        {/* Admin Navigation Tabs */}
+        <div className="mb-6 flex flex-wrap gap-2.5">
+          <Link
+            href="/admin"
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+          >
+            📝 Questions
+          </Link>
+          <Link
+            href="/admin/courses"
+            className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50"
+          >
+            🎥 Courses & Video CSVs
+          </Link>
+          <Link
+            href="/admin/notes"
+            className="rounded-xl border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-amber-800 shadow-sm transition hover:bg-amber-50"
+          >
+            📚 PDF Notes
+          </Link>
+          <Link
+            href="/admin/payments"
+            className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50"
+          >
+            💳 Payments
+          </Link>
+          <Link
+            href="/admin/users"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          >
+            👥 Students
+          </Link>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link href="/dashboard" className="text-sm font-medium text-blue-600 hover:underline">
+            <Link
+              href="/dashboard"
+              className="text-sm font-semibold text-indigo-700 hover:underline"
+            >
               ← Back to Dashboard
             </Link>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
@@ -111,23 +187,27 @@ export default function AdminPage() {
           </div>
           <Link
             href="/mock-tests"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             View Mock Tests →
           </Link>
         </div>
 
         {/* Bulk CSV Upload Card */}
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
           <h2 className="text-lg font-bold text-slate-900">Bulk Upload CSV</h2>
           <p className="mt-1 text-xs text-slate-500">
             Required columns:{" "}
             <code className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
-              exam_slug, subject, question_text, option_a, option_b, option_c, option_d, correct_option, explanation
+              exam_slug, subject, question_text, option_a, option_b, option_c,
+              option_d, correct_option, explanation
             </code>
           </p>
 
-          <form onSubmit={handleCsvUpload} className="mt-4 flex flex-wrap items-center gap-3">
+          <form
+            onSubmit={handleCsvUpload}
+            className="mt-4 flex flex-wrap items-center gap-3"
+          >
             <input
               type="file"
               accept=".csv"
@@ -157,13 +237,17 @@ export default function AdminPage() {
         </div>
 
         {/* Single Question Form */}
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">Add a Single Question</h2>
+        <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
+          <h2 className="text-lg font-bold text-slate-900">
+            Add a Single Question
+          </h2>
 
           <form onSubmit={handleAddQuestion} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">Exam</label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  Exam
+                </label>
                 <select
                   value={examSlug}
                   onChange={(e) => setExamSlug(e.target.value)}
@@ -178,7 +262,9 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600">Subject</label>
+                <label className="block text-xs font-semibold text-slate-600">
+                  Subject
+                </label>
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -206,36 +292,12 @@ export default function AdminPage() {
                   <option value="D">Option D</option>
                 </select>
               </div>
-              <div className="mb-6 flex flex-wrap gap-3">
-                <Link
-                  href="/admin"
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
-                >
-                  📝 Manage Questions
-                </Link>
-                <Link
-                  href="/admin/courses"
-                  className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50"
-                >
-                  🎥 Manage Courses & Upload Video CSV →
-                </Link>
-                <Link
-                  href="/admin/notes"
-                  className="rounded-xl border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-amber-800 shadow-sm hover:bg-amber-50"
-                >
-                  📚 Manage PDF Notes →
-                </Link>
-                <Link
-                  href="/admin/payments"
-                  className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-50"
-                >
-                  💳 Payments & Approvals →
-                </Link>
-              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600">Question Text</label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Question Text
+              </label>
               <textarea
                 required
                 rows={2}
@@ -282,7 +344,9 @@ export default function AdminPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600">Explanation</label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Explanation
+              </label>
               <textarea
                 required
                 rows={2}
@@ -313,7 +377,6 @@ export default function AdminPage() {
               {saving ? "Saving..." : "Add Question"}
             </button>
           </form>
-
         </div>
       </main>
     </div>
