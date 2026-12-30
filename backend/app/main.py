@@ -404,3 +404,31 @@ async def upload_course_lessons_csv(
         "message": f"Successfully uploaded {added_count} lessons to '{course.title}'!",
         "count": added_count,
     }
+    
+@app.get("/api/notes", response_model=list[schemas.StudyNoteOut])
+def list_notes(
+    exam_slug: str | None = None,
+    subject: str | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.StudyNote)
+    if exam_slug and exam_slug != "All":
+        query = query.filter(models.StudyNote.exam_slug == exam_slug)
+    if subject and subject != "All":
+        query = query.filter(models.StudyNote.subject == subject)
+    return query.order_by(models.StudyNote.id.desc()).all()
+
+
+@app.post("/api/admin/notes", response_model=schemas.StudyNoteOut, status_code=status.HTTP_201_CREATED)
+def create_note(payload: schemas.StudyNoteCreate, db: Session = Depends(get_db)):
+    note = models.StudyNote(
+        title=payload.title,
+        exam_slug=payload.exam_slug,
+        subject=payload.subject,
+        description=payload.description,
+        pdf_url=payload.pdf_url,
+    )
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note

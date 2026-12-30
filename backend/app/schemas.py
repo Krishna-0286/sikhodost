@@ -114,3 +114,23 @@ class CourseOut(BaseModel):
 
     class Config:
         from_attributes = True
+        
+        
+class StudyNoteCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    exam_slug: str = "ssc-cgl"
+    subject: str = "Maths"
+    description: str = ""
+    pdf_url: str = Field(..., min_length=5, max_length=500)
+
+
+class StudyNoteOut(BaseModel):
+    id: int
+    title: str
+    exam_slug: str
+    subject: str
+    description: str | None = ""
+    pdf_url: str
+
+    class Config:
+        from_attributes = True

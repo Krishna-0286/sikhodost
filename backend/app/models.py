@@ -49,3 +49,14 @@ class CourseLesson(Base):
     youtube_url = Column(String(500), nullable=False)
     order_index = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+class StudyNote(Base):
+    __tablename__ = "study_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    exam_slug = Column(String(50), index=True, nullable=False, default="ssc-cgl")
+    subject = Column(String(50), index=True, nullable=False, default="Maths")
+    description = Column(String(500), nullable=True)
+    pdf_url = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
