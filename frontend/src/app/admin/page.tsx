@@ -206,6 +206,32 @@ export default function AdminPage() {
                   <option value="D">Option D</option>
                 </select>
               </div>
+              <div className="mb-6 flex flex-wrap gap-3">
+                <Link
+                  href="/admin"
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                >
+                  📝 Manage Questions
+                </Link>
+                <Link
+                  href="/admin/courses"
+                  className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50"
+                >
+                  🎥 Manage Courses & Upload Video CSV →
+                </Link>
+                <Link
+                  href="/admin/notes"
+                  className="rounded-xl border border-amber-200 bg-white px-4 py-2 text-sm font-semibold text-amber-800 shadow-sm hover:bg-amber-50"
+                >
+                  📚 Manage PDF Notes →
+                </Link>
+                <Link
+                  href="/admin/payments"
+                  className="rounded-xl border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-50"
+                >
+                  💳 Payments & Approvals →
+                </Link>
+              </div>
             </div>
 
             <div>
@@ -287,6 +313,7 @@ export default function AdminPage() {
               {saving ? "Saving..." : "Add Question"}
             </button>
           </form>
+
         </div>
       </main>
     </div>
