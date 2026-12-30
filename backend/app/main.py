@@ -2,14 +2,14 @@ import os
 from groq import Groq
 import csv
 import io
-from fastapi import UploadFile, File
-
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db, check_db_connection
 from app import models, schemas, auth
+
+ADMIN_EMAIL = "1krishna@gmail.com"
 
 # Automatically create tables in Supabase if they don't exist yet
 Base.metadata.create_all(bind=engine)
@@ -91,6 +91,7 @@ def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
     token = auth.create_access_token({"sub": str(user.id), "email": user.email})
     return {"access_token": token, "token_type": "bearer", "user": user}
 
+
 @app.post("/api/ai/ask", response_model=schemas.AIQuestionResponse)
 def ask_ai_tutor(payload: schemas.AIQuestionRequest):
     api_key = os.getenv("GROQ_API_KEY")
@@ -127,6 +128,7 @@ def ask_ai_tutor(payload: schemas.AIQuestionRequest):
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"AI service error: {str(e)}",
         )
+
 
 @app.get("/api/quizzes/questions", response_model=list[schemas.QuestionOut])
 def get_quiz_questions(
@@ -183,6 +185,55 @@ def submit_quiz(payload: schemas.QuizSubmitRequest, db: Session = Depends(get_db
         "score_percent": score_percent,
         "results": results,
     }
+
+
+@app.get("/api/admin/users")
+def get_all_users_for_admin(
+    db: Session = Depends(get_db),
+    x_admin_email: str = Header(default=""),
+):
+    if x_admin_email.lower() != ADMIN_EMAIL.lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access only.",
+        )
+
+    users = db.query(models.User).order_by(models.User.id.desc()).all()
+    payments = db.query(models.PaymentRequest).all()
+
+    payments_by_user: dict[int, list[models.PaymentRequest]] = {}
+    for p in payments:
+        payments_by_user.setdefault(p.user_id, []).append(p)
+
+    result = []
+    for u in users:
+        user_payments = payments_by_user.get(u.id, [])
+        approved_notes = [p.note_id for p in user_payments if p.status == "approved"]
+        pending_count = sum(1 for p in user_payments if p.status == "pending")
+        total_paid = sum(p.amount_inr for p in user_payments if p.status == "approved")
+
+        if approved_notes:
+            payment_status = "Paid"
+        elif pending_count > 0:
+            payment_status = "Pending"
+        else:
+            payment_status = "Unpaid"
+
+        result.append(
+            {
+                "id": u.id,
+                "full_name": getattr(u, "full_name", "Student"),
+                "email": u.email,
+                "target_exam": getattr(u, "target_exam", "ssc-cgl"),
+                "created_at": str(getattr(u, "created_at", ""))[:10],
+                "payment_status": payment_status,
+                "unlocked_notes_count": len(approved_notes),
+                "pending_payments_count": pending_count,
+                "total_paid_inr": total_paid,
+            }
+        )
+    return result
+
 
 @app.post("/api/admin/questions", response_model=schemas.QuestionOut, status_code=status.HTTP_201_CREATED)
 def create_question(payload: schemas.QuestionCreate, db: Session = Depends(get_db)):
@@ -264,6 +315,7 @@ async def upload_questions_csv(
     db.commit()
     return {"message": f"Successfully uploaded {added_count} questions!", "count": added_count}
 
+
 @app.get("/api/courses", response_model=list[schemas.CourseOut])
 def list_courses(exam_slug: str | None = None, db: Session = Depends(get_db)):
     query = db.query(models.Course)
@@ -340,6 +392,8 @@ def add_lesson_to_course(
     db.commit()
     db.refresh(lesson)
     return lesson
+
+
 @app.post("/api/admin/courses/{course_id}/upload-csv")
 async def upload_course_lessons_csv(
     course_id: int,
@@ -377,7 +431,6 @@ async def upload_course_lessons_csv(
             detail="CSV must contain at least these columns: title, youtube_url (optional: order_index)",
         )
 
-    # Start numbering after existing lessons if order_index is omitted
     existing_count = (
         db.query(models.CourseLesson)
         .filter(models.CourseLesson.course_id == course_id)
@@ -408,7 +461,8 @@ async def upload_course_lessons_csv(
         "message": f"Successfully uploaded {added_count} lessons to '{course.title}'!",
         "count": added_count,
     }
-    
+
+
 @app.get("/api/notes", response_model=list[schemas.StudyNoteOut])
 def list_notes(
     exam_slug: str | None = None,
@@ -438,6 +492,8 @@ def create_note(payload: schemas.StudyNoteCreate, db: Session = Depends(get_db))
     db.commit()
     db.refresh(note)
     return note
+
+
 @app.post("/api/payments/submit-utr", response_model=schemas.PaymentRequestOut, status_code=status.HTTP_201_CREATED)
 def submit_utr_payment(payload: schemas.PaymentRequestCreate, db: Session = Depends(get_db)):
     payment = models.PaymentRequest(
