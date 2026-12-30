@@ -259,3 +259,148 @@ async def upload_questions_csv(
 
     db.commit()
     return {"message": f"Successfully uploaded {added_count} questions!", "count": added_count}
+
+@app.get("/api/courses", response_model=list[schemas.CourseOut])
+def list_courses(exam_slug: str | None = None, db: Session = Depends(get_db)):
+    query = db.query(models.Course)
+    if exam_slug and exam_slug != "All":
+        query = query.filter(models.Course.exam_slug == exam_slug)
+    courses = query.order_by(models.Course.id.desc()).all()
+
+    output = []
+    for c in courses:
+        lessons = (
+            db.query(models.CourseLesson)
+            .filter(models.CourseLesson.course_id == c.id)
+            .order_by(models.CourseLesson.order_index.asc(), models.CourseLesson.id.asc())
+            .all()
+        )
+        output.append(
+            schemas.CourseOut(
+                id=c.id,
+                title=c.title,
+                exam_slug=c.exam_slug,
+                subject=c.subject,
+                description=c.description or "",
+                lessons=lessons,
+            )
+        )
+    return output
+
+
+@app.post("/api/admin/courses", response_model=schemas.CourseOut, status_code=status.HTTP_201_CREATED)
+def create_course(payload: schemas.CourseCreate, db: Session = Depends(get_db)):
+    course = models.Course(
+        title=payload.title,
+        exam_slug=payload.exam_slug,
+        subject=payload.subject,
+        description=payload.description,
+    )
+    db.add(course)
+    db.commit()
+    db.refresh(course)
+    return schemas.CourseOut(
+        id=course.id,
+        title=course.title,
+        exam_slug=course.exam_slug,
+        subject=course.subject,
+        description=course.description or "",
+        lessons=[],
+    )
+
+
+@app.post(
+    "/api/admin/courses/{course_id}/lessons",
+    response_model=schemas.LessonOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_lesson_to_course(
+    course_id: int,
+    payload: schemas.LessonCreate,
+    db: Session = Depends(get_db),
+):
+    course = db.query(models.Course).filter(models.Course.id == course_id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+        )
+
+    lesson = models.CourseLesson(
+        course_id=course_id,
+        title=payload.title,
+        youtube_url=payload.youtube_url,
+        order_index=payload.order_index,
+    )
+    db.add(lesson)
+    db.commit()
+    db.refresh(lesson)
+    return lesson
+@app.post("/api/admin/courses/{course_id}/upload-csv")
+async def upload_course_lessons_csv(
+    course_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    course = db.query(models.Course).filter(models.Course.id == course_id).first()
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+        )
+
+    if not file.filename or not file.filename.endswith(".csv"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a valid .csv file.",
+        )
+
+    content = await file.read()
+    try:
+        decoded = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV file must be UTF-8 encoded.",
+        )
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    required_cols = {"title", "youtube_url"}
+
+    if not reader.fieldnames or not required_cols.issubset(set(reader.fieldnames)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV must contain at least these columns: title, youtube_url (optional: order_index)",
+        )
+
+    # Start numbering after existing lessons if order_index is omitted
+    existing_count = (
+        db.query(models.CourseLesson)
+        .filter(models.CourseLesson.course_id == course_id)
+        .count()
+    )
+
+    added_count = 0
+    for idx, row in enumerate(reader, start=1):
+        title = (row.get("title") or "").strip()
+        youtube_url = (row.get("youtube_url") or "").strip()
+        if not title or not youtube_url:
+            continue
+
+        raw_order = (row.get("order_index") or "").strip()
+        order_index = int(raw_order) if raw_order.isdigit() else existing_count + idx
+
+        lesson = models.CourseLesson(
+            course_id=course_id,
+            title=title,
+            youtube_url=youtube_url,
+            order_index=order_index,
+        )
+        db.add(lesson)
+        added_count += 1
+
+    db.commit()
+    return {
+        "message": f"Successfully uploaded {added_count} lessons to '{course.title}'!",
+        "count": added_count,
+    }

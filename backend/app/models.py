@@ -28,3 +28,24 @@ class Question(Base):
     correct_option = Column(String(1), nullable=False)  # "A", "B", "C", or "D"
     explanation = Column(String(1000), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+class Course(Base):
+    __tablename__ = "courses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    exam_slug = Column(String(50), index=True, nullable=False, default="ssc-cgl")
+    subject = Column(String(50), nullable=False, default="General")
+    description = Column(String(1000), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class CourseLesson(Base):
+    __tablename__ = "course_lessons"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, index=True, nullable=False)
+    title = Column(String(255), nullable=False)
+    youtube_url = Column(String(500), nullable=False)
+    order_index = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -79,3 +79,38 @@ class QuestionCreate(BaseModel):
     option_d: str
     correct_option: str = Field(..., pattern="^[A-Da-d]$")
     explanation: str = Field(..., min_length=3, max_length=1000)
+    
+class CourseCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    exam_slug: str = "ssc-cgl"
+    subject: str = "General"
+    description: str = ""
+
+
+class LessonCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=255)
+    youtube_url: str = Field(..., min_length=5, max_length=500)
+    order_index: int = 1
+
+
+class LessonOut(BaseModel):
+    id: int
+    course_id: int
+    title: str
+    youtube_url: str
+    order_index: int
+
+    class Config:
+        from_attributes = True
+
+
+class CourseOut(BaseModel):
+    id: int
+    title: str
+    exam_slug: str
+    subject: str
+    description: str | None = ""
+    lessons: list[LessonOut] = []
+
+    class Config:
+        from_attributes = True
