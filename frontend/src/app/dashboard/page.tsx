@@ -64,7 +64,7 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
+        <div className="mt-8 grid gap-6 sm:grid-cols-3">
           <Link
             href={`/exams/${user.target_exam}`}
             className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-blue-300"
@@ -73,7 +73,19 @@ export default function DashboardPage() {
               Continue {user.target_exam.toUpperCase()}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Jump straight to subjects, mock tests, and PYQs for your target exam.
+              Jump straight to subjects, syllabus, and PYQs for your target exam.
+            </p>
+          </Link>
+
+          <Link
+            href="/mock-tests"
+            className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 shadow-sm transition hover:border-emerald-400"
+          >
+            <h2 className="text-lg font-bold text-emerald-700">
+              Take Mock Test →
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Practice SSC CGL questions with instant scoring and explanations.
             </p>
           </Link>
 
