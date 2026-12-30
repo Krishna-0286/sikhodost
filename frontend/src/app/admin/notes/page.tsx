@@ -1,4 +1,4 @@
-"use client";
+ "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,6 +11,8 @@ type Note = {
   subject: string;
   description: string;
   pdf_url: string;
+  is_premium: boolean;
+  price_inr: number;
 };
 
 type Msg = { type: "ok" | "err"; text: string } | null;
@@ -24,6 +26,8 @@ export default function AdminNotesPage() {
   const [subject, setSubject] = useState("Maths");
   const [description, setDescription] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [isPremium, setIsPremium] = useState(false);
+  const [priceInr, setPriceInr] = useState(49);
   const [msg, setMsg] = useState<Msg>(null);
   const [saving, setSaving] = useState(false);
 
@@ -57,6 +61,8 @@ export default function AdminNotesPage() {
           subject,
           description,
           pdf_url: pdfUrl,
+          is_premium: isPremium,
+          price_inr: isPremium ? Number(priceInr) : 0,
         }),
       });
       const data = await res.json();
@@ -64,10 +70,14 @@ export default function AdminNotesPage() {
         setMsg({ type: "err", text: data.detail || "Failed to add note." });
         return;
       }
-      setMsg({ type: "ok", text: `Added note: "${data.title}"!` });
+      setMsg({
+        type: "ok",
+        text: `Added ${data.is_premium ? `paid (₹${data.price_inr})` : "free"} note: "${data.title}"!`,
+      });
       setTitle("");
       setDescription("");
       setPdfUrl("");
+      setIsPremium(false);
       fetchNotes();
     } catch {
       setMsg({ type: "err", text: "Network error while saving note." });
@@ -92,15 +102,23 @@ export default function AdminNotesPage() {
               Manage Study Notes & PDFs
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Add Google Drive, Supabase Storage, or direct PDF links for revision notes and formula sheets.
+              Add free or paid PDF short notes, formula sheets, and revision guides.
             </p>
           </div>
-          <Link
-            href="/notes"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            View Student Notes →
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/admin/payments"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              Approve Payments
+            </Link>
+            <Link
+              href="/notes"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              View Student Notes →
+            </Link>
+          </div>
         </div>
 
         {/* Add Note Form */}
@@ -156,6 +174,32 @@ export default function AdminNotesPage() {
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
 
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={isPremium}
+                  onChange={(e) => setIsPremium(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                />
+                Paid PDF (Require UPI QR Payment)
+              </label>
+
+              {isPremium && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-slate-700">Price (₹):</span>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={priceInr}
+                    onChange={(e) => setPriceInr(Number(e.target.value))}
+                    className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+              )}
+            </div>
+
             {msg && (
               <p
                 className={`rounded-lg px-3 py-2 text-sm ${
@@ -184,9 +228,7 @@ export default function AdminNotesPage() {
             Uploaded Notes ({notes.length})
           </h2>
           {notes.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">
-              No PDF notes added yet.
-            </p>
+            <p className="mt-2 text-sm text-slate-500">No PDF notes added yet.</p>
           ) : (
             <div className="mt-4 space-y-3">
               {notes.map((n) => (
@@ -195,7 +237,18 @@ export default function AdminNotesPage() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{n.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-slate-900">{n.title}</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          n.is_premium
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-green-100 text-green-700"
+                        }`}
+                      >
+                        {n.is_premium ? `₹${n.price_inr}` : "Free"}
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-500">
                       {n.exam_slug.toUpperCase()} • {n.subject}
                     </p>
