@@ -427,8 +427,55 @@ def create_note(payload: schemas.StudyNoteCreate, db: Session = Depends(get_db))
         subject=payload.subject,
         description=payload.description,
         pdf_url=payload.pdf_url,
+        is_premium=payload.is_premium,
+        price_inr=payload.price_inr if payload.is_premium else 0,
     )
     db.add(note)
     db.commit()
     db.refresh(note)
     return note
+@app.post("/api/payments/submit-utr", response_model=schemas.PaymentRequestOut, status_code=status.HTTP_201_CREATED)
+def submit_utr_payment(payload: schemas.PaymentRequestCreate, db: Session = Depends(get_db)):
+    payment = models.PaymentRequest(
+        user_id=payload.user_id,
+        user_email=payload.user_email,
+        note_id=payload.note_id,
+        amount_inr=payload.amount_inr,
+        utr_number=payload.utr_number.strip(),
+        status="pending",
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+    return payment
+
+
+@app.get("/api/payments/my-unlocked/{user_id}", response_model=list[int])
+def get_unlocked_notes(user_id: int, db: Session = Depends(get_db)):
+    rows = (
+        db.query(models.PaymentRequest.note_id)
+        .filter(
+            models.PaymentRequest.user_id == user_id,
+            models.PaymentRequest.status == "approved",
+        )
+        .all()
+    )
+    return [r[0] for r in rows]
+
+
+@app.get("/api/admin/payments", response_model=list[schemas.PaymentRequestOut])
+def list_all_payments(db: Session = Depends(get_db)):
+    return db.query(models.PaymentRequest).order_by(models.PaymentRequest.id.desc()).all()
+
+
+@app.post("/api/admin/payments/{payment_id}/{action}", response_model=schemas.PaymentRequestOut)
+def update_payment_status(payment_id: int, action: str, db: Session = Depends(get_db)):
+    if action not in {"approve", "reject"}:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'.")
+    payment = db.query(models.PaymentRequest).filter(models.PaymentRequest.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment request not found.")
+    payment.status = "approved" if action == "approve" else "rejected"
+    db.commit()
+    db.refresh(payment)
+    return payment

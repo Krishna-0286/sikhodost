@@ -122,6 +122,8 @@ class StudyNoteCreate(BaseModel):
     subject: str = "Maths"
     description: str = ""
     pdf_url: str = Field(..., min_length=5, max_length=500)
+    is_premium: bool = False
+    price_inr: int = 0
 
 
 class StudyNoteOut(BaseModel):
@@ -131,6 +133,28 @@ class StudyNoteOut(BaseModel):
     subject: str
     description: str | None = ""
     pdf_url: str
+    is_premium: bool = False
+    price_inr: int = 0
+
+    class Config:
+        from_attributes = True
+        
+class PaymentRequestCreate(BaseModel):
+    user_id: int
+    user_email: str
+    note_id: int
+    amount_inr: int
+    utr_number: str = Field(..., min_length=6, max_length=100)
+
+
+class PaymentRequestOut(BaseModel):
+    id: int
+    user_id: int
+    user_email: str
+    note_id: int
+    amount_inr: int
+    utr_number: str
+    status: str
 
     class Config:
         from_attributes = True

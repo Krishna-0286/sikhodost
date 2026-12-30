@@ -59,4 +59,18 @@ class StudyNote(Base):
     subject = Column(String(50), index=True, nullable=False, default="Maths")
     description = Column(String(500), nullable=True)
     pdf_url = Column(String(500), nullable=False)
+    is_premium = Column(Boolean, nullable=False, default=False)
+    price_inr = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+class PaymentRequest(Base):
+    __tablename__ = "payment_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, index=True, nullable=False)
+    user_email = Column(String(255), nullable=False)
+    note_id = Column(Integer, index=True, nullable=False)
+    amount_inr = Column(Integer, nullable=False)
+    utr_number = Column(String(100), nullable=False)
+    status = Column(String(20), nullable=False, default="pending")  # pending | approved | rejected
     created_at = Column(DateTime(timezone=True), server_default=func.now())
