@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
+import { useRouter } from "next/navigation";
 
 type Lesson = {
   id: number;
@@ -23,8 +23,12 @@ type Course = {
 
 type Msg = { type: "ok" | "err"; text: string } | null;
 
+const ADMIN_EMAIL = "krishna@gmail.com";
+
 export default function AdminCoursesPage() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  const router = useRouter();
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL || "https://sikhodost.onrender.com";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [courses, setCourses] = useState<Course[]>([]);
@@ -53,7 +57,9 @@ export default function AdminCoursesPage() {
       const data: Course[] = await res.json();
       setCourses(data);
 
-      const targetId = keepSelectedId ?? (selectedCourseId !== "" ? selectedCourseId : data[0]?.id);
+      const targetId =
+        keepSelectedId ??
+        (selectedCourseId !== "" ? selectedCourseId : data[0]?.id);
       if (targetId) {
         const matched = data.find((c) => c.id === targetId);
         if (matched) {
@@ -67,8 +73,25 @@ export default function AdminCoursesPage() {
   }
 
   useEffect(() => {
+    const rawUser = localStorage.getItem("sikhodost_user");
+    const token = localStorage.getItem("sikhodost_token");
+    if (!rawUser || !token) {
+      router.push("/login");
+      return;
+    }
+    try {
+      const user = JSON.parse(rawUser);
+      if (user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        router.push("/dashboard");
+        return;
+      }
+    } catch {
+      router.push("/login");
+      return;
+    }
     fetchCourses();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   async function handleCreateCourse(e: React.FormEvent) {
     e.preventDefault();
@@ -86,7 +109,10 @@ export default function AdminCoursesPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setCourseMsg({ type: "err", text: data.detail || "Failed to create course." });
+        setCourseMsg({
+          type: "err",
+          text: data.detail || "Failed to create course.",
+        });
         return;
       }
       setCourseMsg({ type: "ok", text: `Created course: "${data.title}"!` });
@@ -94,7 +120,10 @@ export default function AdminCoursesPage() {
       setDescription("");
       fetchCourses(data.id);
     } catch {
-      setCourseMsg({ type: "err", text: "Network error while creating course." });
+      setCourseMsg({
+        type: "err",
+        text: "Network error while creating course.",
+      });
     }
   }
 
@@ -117,15 +146,24 @@ export default function AdminCoursesPage() {
       );
       const data = await res.json();
       if (!res.ok) {
-        setLessonMsg({ type: "err", text: data.detail || "Failed to add lesson." });
+        setLessonMsg({
+          type: "err",
+          text: data.detail || "Failed to add lesson.",
+        });
         return;
       }
-      setLessonMsg({ type: "ok", text: `Added Lesson #${data.order_index}: "${data.title}"!` });
+      setLessonMsg({
+        type: "ok",
+        text: `Added Lesson #${data.order_index}: "${data.title}"!`,
+      });
       setLessonTitle("");
       setYoutubeUrl("");
       fetchCourses(Number(selectedCourseId));
     } catch {
-      setLessonMsg({ type: "err", text: "Network error while adding lesson." });
+      setLessonMsg({
+        type: "err",
+        text: "Network error while adding lesson.",
+      });
     }
   }
 
@@ -161,16 +199,26 @@ export default function AdminCoursesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
+    <div
+      className="min-h-[calc(100vh-4rem)] text-slate-900"
+      style={{
+        backgroundColor: "#eef2ff",
+        backgroundImage: `
+          radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.22) 0px, transparent 42%),
+          radial-gradient(at 90% 8%, rgba(14, 165, 233, 0.2) 0px, transparent 40%),
+          radial-gradient(rgba(79, 70, 229, 0.14) 1px, transparent 1px)
+        `,
+        backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+      }}
+    >
       <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Link
               href="/admin"
-              className="text-sm font-medium text-blue-600 hover:underline"
+              className="text-sm font-semibold text-indigo-700 hover:underline"
             >
-              ← Back to Admin Questions
+              ← Back to Admin Panel
             </Link>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
               Manage YouTube Courses
@@ -181,15 +229,17 @@ export default function AdminCoursesPage() {
           </div>
           <Link
             href="/courses"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             View Student Courses →
           </Link>
         </div>
 
         {/* 1. Create Course Card */}
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">1. Create a Course</h2>
+        <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
+          <h2 className="text-lg font-bold text-slate-900">
+            1. Create a Course
+          </h2>
           <form onSubmit={handleCreateCourse} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <input
@@ -251,7 +301,7 @@ export default function AdminCoursesPage() {
         </div>
 
         {/* 2. Add Single Lesson Card */}
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
           <h2 className="text-lg font-bold text-slate-900">
             2. Add YouTube Lesson to a Course
           </h2>
@@ -274,8 +324,8 @@ export default function AdminCoursesPage() {
                 >
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.title} ({c.exam_slug.toUpperCase()} • {c.lessons.length}{" "}
-                      lessons)
+                      {c.title} ({c.exam_slug.toUpperCase()} •{" "}
+                      {c.lessons.length} lessons)
                     </option>
                   ))}
                 </select>
@@ -331,7 +381,7 @@ export default function AdminCoursesPage() {
         </div>
 
         {/* 3. Bulk Upload Lessons CSV Card */}
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
           <h2 className="text-lg font-bold text-slate-900">
             3. Bulk Upload Lessons CSV
           </h2>
@@ -379,6 +429,55 @@ export default function AdminCoursesPage() {
             </p>
           )}
         </div>
+
+        {/* 4. Existing Courses & Lessons Preview */}
+        {courses.length > 0 && (
+          <div className="mt-8 rounded-2xl border border-white/90 bg-white/90 p-6 shadow-md backdrop-blur-md">
+            <h2 className="text-lg font-bold text-slate-900">
+              Existing Courses ({courses.length})
+            </h2>
+            <div className="mt-4 space-y-4">
+              {courses.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-slate-900">{c.title}</h3>
+                      <p className="text-xs text-slate-500">
+                        {c.exam_slug.toUpperCase()} • {c.subject} •{" "}
+                        {c.lessons.length} lessons
+                      </p>
+                    </div>
+                  </div>
+                  {c.lessons.length > 0 && (
+                    <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
+                      {c.lessons.map((l) => (
+                        <li
+                          key={l.id}
+                          className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5"
+                        >
+                          <span className="truncate">
+                            {l.order_index}. {l.title}
+                          </span>
+                          <a
+                            href={l.youtube_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="shrink-0 font-semibold text-indigo-600 hover:underline"
+                          >
+                            Open ↗
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

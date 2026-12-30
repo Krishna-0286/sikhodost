@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import Base, engine, get_db, check_db_connection
 from app import models, schemas, auth
 
-ADMIN_EMAIL = "1krishna@gmail.com"
+ADMIN_EMAIL = "krishna@gmail.com"
 
 # Automatically create tables in Supabase if they don't exist yet
 Base.metadata.create_all(bind=engine)
