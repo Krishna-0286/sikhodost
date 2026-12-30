@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 interface UserInfo {
+  id?: number;
   full_name?: string;
   name?: string;
   email?: string;
+  target_exam?: string;
   role?: string;
   is_admin?: boolean;
 }
@@ -23,8 +25,8 @@ export default function Navbar() {
 
   const loadUser = () => {
     try {
-      const token = localStorage.getItem("token") || localStorage.getItem("access_token");
-      const rawUser = localStorage.getItem("user");
+      const token = localStorage.getItem("sikhodost_token");
+      const rawUser = localStorage.getItem("sikhodost_user");
 
       if (!token) {
         setUser(null);
@@ -57,9 +59,8 @@ export default function Navbar() {
   }, [pathname]);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("user");
+    localStorage.removeItem("sikhodost_token");
+    localStorage.removeItem("sikhodost_user");
     window.dispatchEvent(new Event("auth-change"));
     setUser(null);
     router.push("/login");
