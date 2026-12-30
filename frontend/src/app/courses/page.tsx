@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AuthGateModal from "@/components/AuthGateModal";
+import { useRouter } from "next/navigation";
 
 type Lesson = {
   id: number;
@@ -22,17 +22,23 @@ type Course = {
 };
 
 export default function CoursesPage() {
+  const router = useRouter();
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://sikhodost.onrender.com";
   const [courses, setCourses] = useState<Course[]>([]);
   const [completedIds, setCompletedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Auth gate modal state
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [blockedTitle, setBlockedTitle] = useState("this course");
+  const [checkedAuth, setCheckedAuth] = useState(false);
 
   useEffect(() => {
+    const token = localStorage.getItem("sikhodost_token");
+    if (!token) {
+      router.replace("/login?msg=Please%20log%20in%20to%20access%20courses&next=/courses");
+      return;
+    }
+
+    setCheckedAuth(true);
+
     const saved = localStorage.getItem("sikhodost_completed_lessons");
     if (saved) {
       try {
@@ -46,39 +52,24 @@ export default function CoursesPage() {
       .then((res) => res.json())
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .finally(() => setLoading(false));
-  }, [apiUrl]);
+  }, [apiUrl, router]);
 
-  function isLoggedIn() {
-    return Boolean(localStorage.getItem("sikhodost_token"));
-  }
-
-  function requireLogin(
-    itemTitle: string,
-    e?: React.MouseEvent,
-    action?: () => void
-  ) {
-    if (!isLoggedIn()) {
-      if (e) e.preventDefault();
-      setBlockedTitle(itemTitle);
-      setShowAuthModal(true);
-      return;
-    }
-    if (action) action();
-  }
-
-  function toggleComplete(lessonId: number, lessonTitle: string) {
-    requireLogin(lessonTitle, undefined, () => {
-      setCompletedIds((prev) => {
-        const next = prev.includes(lessonId)
-          ? prev.filter((id) => id !== lessonId)
-          : [...prev, lessonId];
-        localStorage.setItem(
-          "sikhodost_completed_lessons",
-          JSON.stringify(next)
-        );
-        return next;
-      });
+  function toggleComplete(lessonId: number) {
+    setCompletedIds((prev) => {
+      const next = prev.includes(lessonId)
+        ? prev.filter((id) => id !== lessonId)
+        : [...prev, lessonId];
+      localStorage.setItem("sikhodost_completed_lessons", JSON.stringify(next));
+      return next;
     });
+  }
+
+  if (!checkedAuth) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-sm font-medium text-slate-500">
+        Redirecting to login...
+      </div>
+    );
   }
 
   return (
@@ -194,16 +185,13 @@ export default function CoursesPage() {
                               href={lesson.youtube_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={(e) => requireLogin(lesson.title, e)}
                               className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700"
                             >
                               Watch on YouTube ↗
                             </a>
                             <button
                               type="button"
-                              onClick={() =>
-                                toggleComplete(lesson.id, lesson.title)
-                              }
+                              onClick={() => toggleComplete(lesson.id)}
                               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                                 isDone
                                   ? "bg-emerald-600 text-white"
@@ -223,12 +211,6 @@ export default function CoursesPage() {
           </div>
         )}
       </main>
-
-      <AuthGateModal
-        open={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        title={blockedTitle}
-      />
     </div>
   );
 }
