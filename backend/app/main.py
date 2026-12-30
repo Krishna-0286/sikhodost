@@ -1,5 +1,8 @@
 import os
 from groq import Groq
+import csv
+import io
+from fastapi import UploadFile, File
 
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -120,3 +123,139 @@ def ask_ai_tutor(payload: schemas.AIQuestionRequest):
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"AI service error: {str(e)}",
         )
+
+@app.get("/api/quizzes/questions", response_model=list[schemas.QuestionOut])
+def get_quiz_questions(
+    exam_slug: str = "ssc-cgl",
+    subject: str | None = None,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.Question).filter(models.Question.exam_slug == exam_slug)
+    if subject and subject != "All":
+        query = query.filter(models.Question.subject == subject)
+    return query.limit(limit).all()
+
+
+@app.post("/api/quizzes/submit", response_model=schemas.QuizSubmitResponse)
+def submit_quiz(payload: schemas.QuizSubmitRequest, db: Session = Depends(get_db)):
+    if not payload.answers:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No answers submitted.",
+        )
+
+    question_ids = list(payload.answers.keys())
+    questions = (
+        db.query(models.Question).filter(models.Question.id.in_(question_ids)).all()
+    )
+    q_map = {q.id: q for q in questions}
+
+    results: list[schemas.QuizResultItem] = []
+    correct_count = 0
+
+    for q_id, selected in payload.answers.items():
+        q = q_map.get(q_id)
+        if not q:
+            continue
+        is_correct = selected.upper() == q.correct_option.upper()
+        if is_correct:
+            correct_count += 1
+        results.append(
+            schemas.QuizResultItem(
+                question_id=q.id,
+                selected=selected.upper(),
+                correct_option=q.correct_option.upper(),
+                is_correct=is_correct,
+                explanation=q.explanation,
+            )
+        )
+
+    total = len(results)
+    score_percent = round((correct_count / total) * 100, 1) if total > 0 else 0.0
+    return {
+        "total": total,
+        "correct": correct_count,
+        "score_percent": score_percent,
+        "results": results,
+    }
+
+@app.post("/api/admin/questions", response_model=schemas.QuestionOut, status_code=status.HTTP_201_CREATED)
+def create_question(payload: schemas.QuestionCreate, db: Session = Depends(get_db)):
+    new_q = models.Question(
+        exam_slug=payload.exam_slug,
+        subject=payload.subject,
+        question_text=payload.question_text,
+        option_a=payload.option_a,
+        option_b=payload.option_b,
+        option_c=payload.option_c,
+        option_d=payload.option_d,
+        correct_option=payload.correct_option.upper(),
+        explanation=payload.explanation,
+    )
+    db.add(new_q)
+    db.commit()
+    db.refresh(new_q)
+    return new_q
+
+
+@app.post("/api/admin/questions/upload-csv")
+async def upload_questions_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    if not file.filename or not file.filename.endswith(".csv"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a valid .csv file.",
+        )
+
+    content = await file.read()
+    try:
+        decoded = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV file must be UTF-8 encoded.",
+        )
+
+    reader = csv.DictReader(io.StringIO(decoded))
+    required_cols = {
+        "exam_slug",
+        "subject",
+        "question_text",
+        "option_a",
+        "option_b",
+        "option_c",
+        "option_d",
+        "correct_option",
+        "explanation",
+    }
+
+    if not reader.fieldnames or not required_cols.issubset(set(reader.fieldnames)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"CSV must contain these columns: {', '.join(sorted(required_cols))}",
+        )
+
+    added_count = 0
+    for row in reader:
+        correct_opt = (row.get("correct_option") or "").strip().upper()
+        if correct_opt not in {"A", "B", "C", "D"}:
+            continue
+        q = models.Question(
+            exam_slug=(row.get("exam_slug") or "ssc-cgl").strip(),
+            subject=(row.get("subject") or "General").strip(),
+            question_text=(row.get("question_text") or "").strip(),
+            option_a=(row.get("option_a") or "").strip(),
+            option_b=(row.get("option_b") or "").strip(),
+            option_c=(row.get("option_c") or "").strip(),
+            option_d=(row.get("option_d") or "").strip(),
+            correct_option=correct_opt,
+            explanation=(row.get("explanation") or "").strip(),
+        )
+        db.add(q)
+        added_count += 1
+
+    db.commit()
+    return {"message": f"Successfully uploaded {added_count} questions!", "count": added_count}

@@ -36,3 +36,46 @@ class AIQuestionRequest(BaseModel):
 class AIQuestionResponse(BaseModel):
     answer: str
     subject: str
+    
+class QuestionOut(BaseModel):
+    id: int
+    exam_slug: str
+    subject: str
+    question_text: str
+    option_a: str
+    option_b: str
+    option_c: str
+    option_d: str
+
+    class Config:
+        from_attributes = True
+
+
+class QuizSubmitRequest(BaseModel):
+    answers: dict[int, str]  # { question_id: "A" }
+
+
+class QuizResultItem(BaseModel):
+    question_id: int
+    selected: str | None
+    correct_option: str
+    is_correct: bool
+    explanation: str
+
+
+class QuizSubmitResponse(BaseModel):
+    total: int
+    correct: int
+    score_percent: float
+    results: list[QuizResultItem]
+    
+class QuestionCreate(BaseModel):
+    exam_slug: str = "ssc-cgl"
+    subject: str
+    question_text: str = Field(..., min_length=5, max_length=1000)
+    option_a: str
+    option_b: str
+    option_c: str
+    option_d: str
+    correct_option: str = Field(..., pattern="^[A-Da-d]$")
+    explanation: str = Field(..., min_length=3, max_length=1000)
