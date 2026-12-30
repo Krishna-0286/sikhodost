@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+ 
+ 
 
 type ExamDetail = {
   name: string;
@@ -99,7 +100,7 @@ export default async function ExamDetailPage({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
+       
 
       <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         {/* Back Link */}
